@@ -1,0 +1,2525 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Penelitian: Analisis Luas Panen & Produksi Padi Indonesia (2021–2025)</title>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet CSS & JS for Interactive Choropleth GeoJSON Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <!-- Chart.js for Interactive Charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  
+  <!-- SheetJS (xlsx) for Real Excel (.xlsx) & CSV Export + File Upload Parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --forest-950: #0a2417;
+      --forest-900: #113824;
+      --forest-800: #184d32;
+      --forest-700: #1f6642;
+      --emerald-600: #16a34a;
+      --emerald-500: #22c55e;
+      --emerald-100: #dcfce7;
+      --emerald-50: #f0fdf4;
+      --sage-100: #e7efe9;
+      --bg-main: #f4f7f5;
+      --surface: #ffffff;
+      --ink-900: #0f1f17;
+      --ink-700: #2d4237;
+      --ink-500: #5c7367;
+      --border: #dce5df;
+      --amber: #d97706;
+      --red: #dc2626;
+      --shadow-sm: 0 2px 8px rgba(17, 56, 36, 0.05);
+      --shadow-md: 0 8px 24px rgba(17, 56, 36, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-main);
+      color: var(--ink-900);
+      line-height: 1.5;
+    }
+
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 265px;
+      background: linear-gradient(180deg, var(--forest-950) 0%, var(--forest-900) 100%);
+      color: #fff;
+      padding: 22px 14px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 1000;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 10px 22px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--emerald-500), #15803d);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);
+    }
+    .brand-text strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+    .brand-text span {
+      font-size: 11px;
+      color: #86efac;
+      font-weight: 500;
+    }
+
+    .nav-group-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: #86a394;
+      font-weight: 700;
+      margin: 14px 12px 6px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      color: #d1e3d8;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      text-align: left;
+      width: 100%;
+      transition: all 0.18s ease;
+    }
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .nav-item.active {
+      background: var(--emerald-600);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+    }
+    .nav-ico {
+      width: 20px;
+      text-align: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 14px 10px 4px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 11px;
+      color: #9cb5a7;
+    }
+
+    /* Main Content Wrapper */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Sticky Topbar + Global Filter Bar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .topbar-row-1 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .research-title h1 {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 0;
+      color: var(--forest-900);
+      letter-spacing: -0.3px;
+    }
+    .research-title p {
+      margin: 2px 0 0;
+      font-size: 11.5px;
+      color: var(--ink-500);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--emerald-50);
+      border: 1px solid #bbf7d0;
+      padding: 9px 14px;
+      border-radius: 12px;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--forest-800);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .year-pills {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .year-pill {
+      border: 1px solid #86efac;
+      background: #fff;
+      color: var(--forest-800);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .year-pill:hover {
+      background: #dcfce7;
+    }
+    .year-pill.active {
+      background: var(--forest-800);
+      color: #fff;
+      border-color: var(--forest-800);
+    }
+
+    select.control-select, input.control-input {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      color: var(--ink-900);
+      font-weight: 500;
+      outline: none;
+    }
+    select.control-select:focus, input.control-input:focus {
+      border-color: var(--emerald-600);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink-700);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    .btn-green {
+      background: var(--forest-800);
+      color: #fff;
+      border-color: var(--forest-800);
+    }
+    .btn-green:hover {
+      background: var(--forest-700);
+    }
+    .btn-emerald {
+      background: var(--emerald-600);
+      color: #fff;
+      border-color: var(--emerald-600);
+    }
+    .btn-emerald:hover {
+      background: #15803d;
+    }
+
+    .active-indicator {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--forest-900);
+      background: #fff;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid #bbf7d0;
+    }
+
+    /* Content Container */
+    .content-body {
+      padding: 22px 28px 40px;
+      max-width: 1640px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .page-section {
+      display: none;
+    }
+    .page-section.active {
+      display: block;
+      animation: fadeSlide 0.22s ease;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* KPI Grid (6 Cards) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      position: relative;
+    }
+    .kpi-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-500);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .info-tip {
+      display: inline-grid;
+      place-items: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--sage-100);
+      color: var(--forest-800);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: help;
+      position: relative;
+    }
+    .info-tip:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: 130%;
+      left: 0;
+      width: 220px;
+      background: var(--forest-950);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 400;
+      padding: 8px 10px;
+      border-radius: 8px;
+      z-index: 1200;
+      box-shadow: var(--shadow-md);
+      line-height: 1.4;
+      pointer-events: none;
+    }
+    .kpi-value {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--forest-950);
+      margin: 6px 0 4px;
+      letter-spacing: -0.4px;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--ink-500);
+      font-weight: 500;
+    }
+    .kpi-sub.pos { color: var(--emerald-600); font-weight: 600; }
+    .kpi-sub.neg { color: var(--red); font-weight: 600; }
+    .kpi-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: var(--emerald-50);
+      color: var(--forest-700);
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      flex-shrink: 0;
+      border: 1px solid #dcfce7;
+    }
+
+    /* Panels & Grids */
+    .card-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .panel-header h3 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--forest-900);
+    }
+    .panel-header p {
+      margin: 2px 0 0;
+      font-size: 11.5px;
+      color: var(--ink-500);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-map-rank {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 275px;
+      width: 100%;
+    }
+    .chart-box-tall {
+      position: relative;
+      height: 330px;
+      width: 100%;
+    }
+
+    /* Map Styling */
+    .map-container-wrap {
+      position: relative;
+      height: 380px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #e6f0ec;
+    }
+    .leaflet-map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .map-floating-controls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 500;
+      display: flex;
+      gap: 6px;
+    }
+    .map-legend-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: #f8faf9;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--ink-700);
+    }
+    .legend-swatches {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .swatch-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch-box {
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      border: 1px solid rgba(0,0,0,0.15);
+    }
+
+    /* Tables */
+    .table-container {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    table.data-table th {
+      background: #f1f6f3;
+      color: var(--forest-900);
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    table.data-table th:hover {
+      background: #e2ede7;
+    }
+    table.data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #eef3f0;
+      color: var(--ink-900);
+    }
+    table.data-table tr:hover td {
+      background: #f7fbf8;
+    }
+    tr.row-max td {
+      background: #ecfdf5 !important;
+      font-weight: 600;
+    }
+    tr.row-min td {
+      background: #fef2f2 !important;
+    }
+    .badge-max {
+      background: #16a34a;
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      margin-left: 5px;
+    }
+    .badge-min {
+      background: #dc2626;
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      margin-left: 5px;
+    }
+
+    .pagination-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--ink-500);
+    }
+
+    /* Loading & Empty States */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255,255,255,0.75);
+      display: none;
+      place-items: center;
+      z-index: 2000;
+      backdrop-filter: blur(2px);
+    }
+    .loading-overlay.show { display: grid; }
+    .spinner-box {
+      background: var(--forest-900);
+      color: #fff;
+      padding: 14px 22px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--ink-500);
+      display: none;
+    }
+    .empty-state.show { display: block; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 36, 23, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1500;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff;
+      border-radius: 16px;
+      max-width: 600px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    /* Multi-select checkboxes for Province Comparison */
+    .prov-selector-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 6px;
+      max-height: 170px;
+      overflow-y: auto;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f9fbfa;
+      margin-bottom: 14px;
+    }
+    .prov-check-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 1200px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-map-rank { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 820px) {
+      .sidebar { display: none; }
+      .topbar { padding: 12px 16px; }
+      .content-body { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner-box">⏳ Memproses data analitik padi BPS...</div>
+</div>
+
+<div class="app-shell">
+  <!-- SIDEBAR NAVIGATION (8 MENU WAJIB) -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">🌾</div>
+      <div class="brand-text">
+        <strong>AgriData RI</strong>
+        <span>Riset Padi 2021–2025</span>
+      </div>
+    </div>
+
+    <div class="nav-group-title">Analisis Penelitian</div>
+    <nav class="nav-list" id="sidebarNav">
+      <button class="nav-item active" data-page="overview"><span class="nav-ico">📊</span>Overview Nasional</button>
+      <button class="nav-item" data-page="luas-panen"><span class="nav-ico">🗺️</span>Luas Panen</button>
+      <button class="nav-item" data-page="produksi"><span class="nav-ico">🌾</span>Produksi Padi</button>
+      <button class="nav-item" data-page="produktivitas"><span class="nav-ico">📈</span>Produktivitas</button>
+      <button class="nav-item" data-page="peta"><span class="nav-ico">🇮🇩</span>Peta Indonesia</button>
+      <button class="nav-item" data-page="perbandingan"><span class="nav-ico">⚖️</span>Perbandingan Provinsi</button>
+      <button class="nav-item" data-page="data-table"><span class="nav-ico">📋</span>Data Table</button>
+      <button class="nav-item" data-page="metodologi"><span class="nav-ico">📚</span>Metodologi & Sumber Data</button>
+    </nav>
+
+    <div class="nav-group-title">Aksi Dataset</div>
+    <div class="nav-list">
+      <button class="nav-item" id="btnSideDownload"><span class="nav-ico">⬇️</span>Download Dataset (CSV)</button>
+      <button class="nav-item" id="btnSideSource"><span class="nav-ico">ℹ️</span>Info Sumber Resmi</button>
+    </div>
+
+    <div class="sidebar-footer">
+      <strong>Periode Data:</strong> 2021 – 2025<br/>
+      <strong>Sumber:</strong> Badan Pusat Statistik (BPS RI)<br/>
+      <strong>Cakupan:</strong> 38 Provinsi Indonesia
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT AREA -->
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-row-1">
+        <div class="research-title">
+          <h1>ANALISIS PERBANDINGAN LUAS PANEN DAN PRODUKSI PADI DI INDONESIA (2021–2025)</h1>
+          <p>Dashboard Analitik Penelitian Ilmiah • Sumber Resmi: Badan Pusat Statistik (BPS) Republik Indonesia</p>
+        </div>
+        <div class="top-actions">
+          <button class="btn" id="btnBackOverview" title="Kembali ke halaman Overview">🏠 Overview</button>
+          <button class="btn" id="btnUploadModal" title="Unggah file CSV/Excel BPS Anda sendiri">📂 Unggah Dataset</button>
+          <button class="btn btn-emerald" id="btnDownloadTop">⬇️ Unduh CSV</button>
+          <button class="btn btn-green" id="btnSourceModal">ℹ️ Sumber Data</button>
+        </div>
+      </div>
+
+      <!-- GLOBAL FILTER BAR -->
+      <div class="filter-bar">
+        <div class="filter-group">
+          <span class="filter-label">📅 Filter Tahun:</span>
+          <div class="year-pills" id="yearPills">
+            <button class="year-pill active" data-year="2025">2025</button>
+            <button class="year-pill" data-year="2024">2024</button>
+            <button class="year-pill" data-year="2023">2023</button>
+            <button class="year-pill" data-year="2022">2022</button>
+            <button class="year-pill" data-year="2021">2021</button>
+            <button class="year-pill" data-year="ALL">Semua Tahun</button>
+          </div>
+          <select id="yearDropdown" class="control-select" aria-label="Pilih Tahun">
+            <option value="2025" selected>Tahun 2025</option>
+            <option value="2024">Tahun 2024</option>
+            <option value="2023">Tahun 2023</option>
+            <option value="2022">Tahun 2022</option>
+            <option value="2021">Tahun 2021</option>
+            <option value="ALL">Semua Tahun (2021–2025)</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-label">📍 Provinsi:</span>
+          <select id="provinceFilter" class="control-select" aria-label="Filter Provinsi">
+            <option value="ALL">Seluruh Indonesia (38 Provinsi)</option>
+          </select>
+          <button class="btn" id="btnResetFilters" title="Kembalikan filter ke kondisi awal">🔄 Reset Filter</button>
+          <span class="active-indicator" id="activeFilterBadge">Aktif: 2025 • Seluruh Indonesia</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="content-body">
+      <!-- 6 KPI CARDS (ALWAYS VISIBLE & DYNAMICALLY UPDATED) -->
+      <section class="kpi-grid" id="kpiSection">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-title">
+              Total Luas Panen Padi
+              <span class="info-tip" data-tip="Luas tanaman padi yang dipanen setelah tanaman cukup umur (satuan: hektare).">i</span>
+            </div>
+            <div class="kpi-value" id="kpiLuasPanen">-</div>
+            <div class="kpi-sub" id="kpiLuasSub">-</div>
+          </div>
+          <div class="kpi-badge">🗺️</div>
+        </div>
+
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-title">
+              Total Produksi Padi (GKG)
+              <span class="info-tip" data-tip="Hasil produksi padi dalam bentuk Gabah Kering Giling (satuan: ton GKG).">i</span>
+            </div>
+            <div class="kpi-value" id="kpiProduksi">-</div>
+            <div class="kpi-sub" id="kpiProduksiSub">-</div>
+          </div>
+          <div class="kpi-badge">🌾</div>
+        </div>
+
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-title">
+              Rata-rata Produktivitas
+              <span class="info-tip" data-tip="Rasio hasil produksi padi per satuan luas panen (satuan: kuintal per hektare).">i</span>
+            </div>
+            <div class="kpi-value" id="kpiProduktivitas">-</div>
+            <div class="kpi-sub" id="kpiProduktivitasSub">-</div>
+          </div>
+          <div class="kpi-badge">📈</div>
+        </div>
+
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-title">
+              Produksi Tertinggi
+              <span class="info-tip" data-tip="Provinsi dengan volume produksi Gabah Kering Giling terbesar pada filter terpilih.">i</span>
+            </div>
+            <div class="kpi-value" id="kpiTopProdProv" style="font-size:18px">-</div>
+            <div class="kpi-sub pos" id="kpiTopProdVal">-</div>
+          </div>
+          <div class="kpi-badge">🏆</div>
+        </div>
+
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-title">
+              Luas Panen Tertinggi
+              <span class="info-tip" data-tip="Provinsi dengan cakupan luas panen padi terluas pada filter terpilih.">i</span>
+            </div>
+            <div class="kpi-value" id="kpiTopAreaProv" style="font-size:18px">-</div>
+            <div class="kpi-sub pos" id="kpiTopAreaVal">-</div>
+          </div>
+          <div class="kpi-badge">📐</div>
+        </div>
+
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-title">
+              Perubahan Produksi (YoY)
+              <span class="info-tip" data-tip="Persentase kenaikan atau penurunan produksi padi dibandingkan tahun sebelumnya.">i</span>
+            </div>
+            <div class="kpi-value" id="kpiYoY">-</div>
+            <div class="kpi-sub" id="kpiYoYSub">-</div>
+          </div>
+          <div class="kpi-badge">📊</div>
+        </div>
+      </section>
+
+      <!-- PAGE 1: OVERVIEW -->
+      <section id="page-overview" class="page-section active">
+        <div class="grid-2">
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Grafik A. Perbandingan Luas Panen Padi (2021–2025)</h3>
+                <p id="subChartA">Satuan: Hektare (Ha) • Klik batang untuk memilih tahun</p>
+              </div>
+            </div>
+            <div class="chart-box"><canvas id="chartLuasPanen"></canvas></div>
+          </div>
+
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Grafik B. Perbandingan Produksi Padi (2021–2025)</h3>
+                <p id="subChartB">Satuan: Ton Gabah Kering Giling (GKG)</p>
+              </div>
+            </div>
+            <div class="chart-box"><canvas id="chartProduksi"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-map-rank">
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Peta Geografis Persebaran Produksi Padi Indonesia</h3>
+                <p id="mapSubtitle">Batas Provinsi GeoJSON • Klik wilayah provinsi untuk detail lengkap</p>
+              </div>
+            </div>
+            <div class="map-container-wrap">
+              <div class="map-floating-controls">
+                <button class="btn" id="btnOverviewZoomIn">➕</button>
+                <button class="btn" id="btnOverviewZoomOut">➖</button>
+                <button class="btn btn-green" id="btnOverviewResetMap">🇮🇩 Reset View</button>
+              </div>
+              <div id="overviewMap" class="leaflet-map"></div>
+            </div>
+            <div class="map-legend-bar">
+              <strong>Legenda Produksi (Ton GKG):</strong>
+              <div class="legend-swatches" id="overviewMapLegend"></div>
+            </div>
+          </div>
+
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Grafik E. Top 10 Provinsi Produksi Tertinggi</h3>
+                <p id="subChartE">Peringkat produksi padi (Ton GKG)</p>
+              </div>
+            </div>
+            <div class="chart-box-tall" style="height:380px"><canvas id="chartTop10Prod"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Grafik C. Hubungan Luas Panen vs Produksi Padi</h3>
+                <p id="subChartC">Scatter Plot Korelasi Wilayah Provinsi (Ha vs Ton GKG)</p>
+              </div>
+            </div>
+            <div class="chart-box"><canvas id="chartScatter"></canvas></div>
+          </div>
+
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Grafik D & G. Produktivitas (Ku/Ha) & Perubahan YoY (%)</h3>
+                <p id="subChartDG">Tren efisiensi lahan dan pertumbuhan tahunan</p>
+              </div>
+            </div>
+            <div class="chart-box"><canvas id="chartProdYoY"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 2: LUAS PANEN -->
+      <section id="page-luas-panen" class="page-section">
+        <div class="grid-2">
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Tren Luas Panen Padi Nasional / Wilayah (2021–2025)</h3>
+                <p>Perkembangan luas panen dalam satuan Hektare (Ha)</p>
+              </div>
+            </div>
+            <div class="chart-box-tall"><canvas id="pageAreaTrendChart"></canvas></div>
+          </div>
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Grafik F. Top 10 Provinsi Luas Panen Tertinggi</h3>
+                <p id="subChartF">Peringkat berdasarkan luas panen (Ha)</p>
+              </div>
+            </div>
+            <div class="chart-box-tall"><canvas id="chartTop10Area"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 3: PRODUKSI PADI -->
+      <section id="page-produksi" class="page-section">
+        <div class="grid-2">
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Tren Produksi Padi GKG (2021–2025)</h3>
+                <p>Volume produksi Gabah Kering Giling dalam satuan Ton</p>
+              </div>
+            </div>
+            <div class="chart-box-tall"><canvas id="pageProdTrendChart"></canvas></div>
+          </div>
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Grafik G. Perubahan Produksi Padi dari Tahun ke Tahun (%)</h3>
+                <p>Laju pertumbuhan/kontraksi produksi tahunan (YoY %)</p>
+              </div>
+            </div>
+            <div class="chart-box-tall"><canvas id="chartYoYOnly"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 4: PRODUKTIVITAS -->
+      <section id="page-produktivitas" class="page-section">
+        <div class="grid-2">
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Grafik D. Tren Produktivitas Padi Setiap Tahun (2021–2025)</h3>
+                <p>Hasil panen per hektare dalam satuan Kuintal/Hektare (Ku/Ha)</p>
+              </div>
+            </div>
+            <div class="chart-box-tall"><canvas id="pageYieldTrendChart"></canvas></div>
+          </div>
+          <div class="card-panel">
+            <div class="panel-header">
+              <div>
+                <h3>Top 10 Provinsi Produktivitas Tertinggi (Ku/Ha)</h3>
+                <p id="subChartTopYield">Efisiensi hasil panen tertinggi per provinsi</p>
+              </div>
+            </div>
+            <div class="chart-box-tall"><canvas id="chartTop10Yield"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 5: PETA INDONESIA FULL -->
+      <section id="page-peta" class="page-section">
+        <div class="card-panel">
+          <div class="panel-header">
+            <div>
+              <h3>Peta Geospasial Persebaran Produksi Padi Provinsi Indonesia</h3>
+              <p id="fullMapSubtitle">Batas administrasi provinsi GeoJSON • Klik provinsi untuk membuka popup detail</p>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn" id="btnFullZoomIn">➕ Zoom In</button>
+              <button class="btn" id="btnFullZoomOut">➖ Zoom Out</button>
+              <button class="btn btn-green" id="btnFullResetMap">🇮🇩 Reset View Indonesia</button>
+            </div>
+          </div>
+          <div class="map-container-wrap" style="height:520px">
+            <div id="fullPageMap" class="leaflet-map"></div>
+          </div>
+          <div class="map-legend-bar">
+            <strong>Skala Gradasi Produksi Padi (Ton GKG):</strong>
+            <div class="legend-swatches" id="fullMapLegend"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 6: PERBANDINGAN PROVINSI -->
+      <section id="page-perbandingan" class="page-section">
+        <div class="card-panel" style="margin-bottom:16px">
+          <div class="panel-header">
+            <div>
+              <h3>Perbandingan Antar Provinsi (2021–2025)</h3>
+              <p>Centang 2 hingga 6 provinsi di bawah ini untuk membandingkan tren luas panen, produksi, dan produktivitasnya</p>
+            </div>
+            <button class="btn" id="btnDefaultCompare">Reset Pilihan Default (Jatim, Jateng, Jabar, Sulsel, Sumsel)</button>
+          </div>
+          <div class="prov-selector-grid" id="provCompareCheckboxes"></div>
+          <div class="grid-2" style="margin-bottom:0">
+            <div class="card-panel">
+              <div class="panel-header"><h3>Perbandingan Produksi Padi (Ton GKG)</h3></div>
+              <div class="chart-box"><canvas id="compareProdChart"></canvas></div>
+            </div>
+            <div class="card-panel">
+              <div class="panel-header"><h3>Perbandingan Luas Panen (Ha)</h3></div>
+              <div class="chart-box"><canvas id="compareAreaChart"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 7: DATA TABLE INTERAKTIF -->
+      <section id="page-data-table" class="page-section">
+        <div class="card-panel">
+          <div class="panel-header">
+            <div>
+              <h3>Tabel Data Lengkap Provinsi Indonesia</h3>
+              <p id="tableSummaryInfo">Klik header kolom untuk mengurutkan (Ascending / Descending)</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="text" id="tableSearchInput" class="control-input" placeholder="🔍 Cari nama provinsi..." />
+              <select id="tableRowsPerPage" class="control-select">
+                <option value="10">10 baris / hal</option>
+                <option value="20">20 baris / hal</option>
+                <option value="38" selected>38 baris (1 Tahun)</option>
+                <option value="50">50 baris / hal</option>
+              </select>
+              <button class="btn btn-emerald" id="btnExportCSV">⬇️ Ekspor CSV</button>
+              <button class="btn btn-green" id="btnExportExcel">📊 Ekspor Excel (.xlsx)</button>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table class="data-table" id="mainDataTable">
+              <thead>
+                <tr>
+                  <th data-sort="no">No ↕</th>
+                  <th data-sort="provinsi">Provinsi ↕</th>
+                  <th data-sort="tahun">Tahun ↕</th>
+                  <th data-sort="luas_panen">Luas Panen (Ha) ↕</th>
+                  <th data-sort="produksi">Produksi Padi (Ton GKG) ↕</th>
+                  <th data-sort="produktivitas">Produktivitas (Ku/Ha) ↕</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="empty-state" id="tableEmptyState">
+            <strong>Data tidak ditemukan</strong><br/>
+            Tidak ada provinsi yang cocok dengan kata kunci atau kombinasi filter yang dipilih.
+          </div>
+
+          <div class="pagination-bar">
+            <div id="paginationInfo">Menampilkan 0 dari 0 data</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn" id="btnPrevPage">◀ Sebelumnya</button>
+              <button class="btn" id="btnNextPage">Berikutnya ▶</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 8: METODOLOGI & SUMBER DATA -->
+      <section id="page-metodologi" class="page-section">
+        <div class="card-panel">
+          <div class="panel-header">
+            <div>
+              <h3>Metodologi Penelitian & Sumber Data Resmi</h3>
+              <p>Dokumentasi variabel, satuan pengukuran, dan transparansi dataset penelitian</p>
+            </div>
+          </div>
+          <div style="font-size:13.5px;color:var(--ink-700);line-height:1.75">
+            <h4 style="color:var(--forest-900);margin:8px 0">1. Sumber Data Resmi</h4>
+            <p>Data utama bersumber dari publikasi resmi <strong>Badan Pusat Statistik (BPS) Republik Indonesia</strong> melalui tabel statistik dinamis <em>Luas Panen, Produktivitas, dan Produksi Padi Menurut Provinsi</em> periode <strong>2021–2025</strong> (38 Provinsi, termasuk provinsi pemekaran wilayah Papua sejak 2023). Anda juga dapat memuat dataset CSV/Excel asli BPS melalui tombol <strong>📂 Unggah Dataset</strong> di bagian atas.</p>
+
+            <h4 style="color:var(--forest-900);margin:14px 0 8px">2. Definisi Variabel dan Satuan</h4>
+            <ul>
+              <li><strong>Luas Panen (Hektare / Ha):</strong> Luas tanaman padi yang dipanen setelah tanaman cukup umur dan hasilnya paling sedikit 11% dari keadaan normal. Dihitung BPS menggunakan metode <em>Kerangka Sampel Area (KSA)</em> berbasis citra satelit dan pengamatan lapangan.</li>
+              <li><strong>Produksi Padi (Ton Gabah Kering Giling / Ton GKG):</strong> Hasil produksi padi yang telah dirontokkan dan dikeringkan hingga kadar air standar penggilingan (±14%).</li>
+              <li><strong>Produktivitas (Kuintal per Hektare / Ku/Ha):</strong> Rata-rata hasil produksi padi per satu hektare luas panen (1 kuintal = 100 kg), diperoleh melalui Survei Ubinan BPS.</li>
+            </ul>
+
+            <h4 style="color:var(--forest-900);margin:14px 0 8px">3. Penanganan Data Pemekaran Wilayah (DOB Papua)</h4>
+            <p>Untuk Provinsi Papua Selatan, Papua Tengah, Papua Pegunungan, dan Papua Barat Daya pada tahun <strong>2021 dan 2022</strong> (sebelum pemekaran administrasi berlaku efektif dalam tabel BPS), sistem menampilkan status <strong>"Data tidak tersedia"</strong> tanpa mengisi angka 0 palsu agar integritas analisis ilmiah tetap terjaga.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- MODAL: SUMBER DATA -->
+<div class="modal-backdrop" id="sourceModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0;color:var(--forest-900)">ℹ️ Informasi Sumber Data Penelitian</h3>
+      <button class="btn" id="closeSourceModal">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--ink-700);line-height:1.6">
+      <strong>Judul Penelitian:</strong> Analisis Perbandingan Luas Panen dan Produksi Padi di Indonesia Selama Lima Tahun Terakhir (2021–2025)<br/>
+      <strong>Instansi Sumber:</strong> Badan Pusat Statistik (BPS) Republik Indonesia<br/>
+      <strong>Metode Survei:</strong> Kerangka Sampel Area (KSA) & Survei Ubinan<br/>
+      <strong>Periode Cakupan:</strong> Tahun 2021, 2022, 2023, 2024 (Angka Tetap), dan 2025 (Angka Sementara/ASEM)<br/>
+      <strong>Batas Geospasial Peta:</strong> GeoJSON Batas Administrasi Provinsi Indonesia (38 Provinsi).
+    </p>
+  </div>
+</div>
+
+<!-- MODAL: UPLOAD DATASET CUSTOM (CSV / XLSX) -->
+<div class="modal-backdrop" id="uploadModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0;color:var(--forest-900)">📂 Unggah Dataset Penelitian (CSV / Excel)</h3>
+      <button class="btn" id="closeUploadModal">✕</button>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-700);line-height:1.6">
+      Unggah file <code>.csv</code> atau <code>.xlsx</code> dengan kolom: <strong>Provinsi, Tahun, Luas_Panen, Produksi, Produktivitas</strong>. Seluruh grafik, KPI, peta GeoJSON, dan tabel akan otomatis terhubung ke file yang Anda unggah.
+    </p>
+    <input type="file" id="fileUploadInput" accept=".csv,.xlsx,.xls" style="margin:10px 0;width:100%" />
+    <div id="uploadStatusMsg" style="font-size:12px;color:var(--emerald-600);margin-top:6px"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button class="btn" id="btnRestoreBpsData">Kembalikan Dataset BPS Bawaan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * 1. DATASET UTAMA BPS (2021 - 2025) UNTUK 38 PROVINSI INDONESIA
+ * Catatan Integritas Data:
+ * - 4 DOB Papua (Papua Selatan, Papua Tengah, Papua Pegunungan, Papua Barat Daya)
+ *   bernilai null ("Data tidak tersedia") pada 2021-2022 sebelum pemekaran provinsi.
+ * - Satuan: Luas Panen (Ha), Produksi (Ton GKG), Produktivitas (Ku/Ha).
+ */
+const DEFAULT_DATASET = [
+  // 2021 (Angka Tetap BPS)
+  { provinsi: "Aceh", tahun: 2021, luas_panen: 297058, produksi: 1634640, produktivitas: 55.03 },
+  { provinsi: "Sumatera Utara", tahun: 2021, luas_panen: 385405, produksi: 2004143, produktivitas: 52.00 },
+  { provinsi: "Sumatera Barat", tahun: 2021, luas_panen: 272392, produksi: 1317209, produktivitas: 48.36 },
+  { provinsi: "Riau", tahun: 2021, luas_panen: 53062, produksi: 217459, produktivitas: 40.98 },
+  { provinsi: "Jambi", tahun: 2021, luas_panen: 64412, produksi: 298149, produktivitas: 46.29 },
+  { provinsi: "Sumatera Selatan", tahun: 2021, luas_panen: 496242, produksi: 2552443, produktivitas: 51.44 },
+  { provinsi: "Bengkulu", tahun: 2021, luas_panen: 55705, produksi: 271117, produktivitas: 48.67 },
+  { provinsi: "Lampung", tahun: 2021, luas_panen: 489573, produksi: 2485453, produktivitas: 50.77 },
+  { provinsi: "Kepulauan Bangka Belitung", tahun: 2021, luas_panen: 18278, produksi: 70496, produktivitas: 38.57 },
+  { provinsi: "Kepulauan Riau", tahun: 2021, luas_panen: 270, produksi: 855, produktivitas: 31.67 },
+  { provinsi: "DKI Jakarta", tahun: 2021, luas_panen: 560, produksi: 3249, produktivitas: 58.02 },
+  { provinsi: "Jawa Barat", tahun: 2021, luas_panen: 1604109, produksi: 9113573, produktivitas: 56.81 },
+  { provinsi: "Jawa Tengah", tahun: 2021, luas_panen: 1696712, produksi: 9618657, produktivitas: 56.69 },
+  { provinsi: "DI Yogyakarta", tahun: 2021, luas_panen: 107506, produksi: 556531, produktivitas: 51.77 },
+  { provinsi: "Jawa Timur", tahun: 2021, luas_panen: 1747481, produksi: 9789588, produktivitas: 56.02 },
+  { provinsi: "Banten", tahun: 2021, luas_panen: 318248, produksi: 1603247, produktivitas: 50.38 },
+  { provinsi: "Bali", tahun: 2021, luas_panen: 105201, produksi: 618911, produktivitas: 58.83 },
+  { provinsi: "Nusa Tenggara Barat", tahun: 2021, luas_panen: 276217, produksi: 1419560, produktivitas: 51.39 },
+  { provinsi: "Nusa Tenggara Timur", tahun: 2021, luas_panen: 175083, produksi: 732946, produktivitas: 41.86 },
+  { provinsi: "Kalimantan Barat", tahun: 2021, luas_panen: 223167, produksi: 711898, produktivitas: 31.90 },
+  { provinsi: "Kalimantan Tengah", tahun: 2021, luas_panen: 125941, produksi: 381189, produktivitas: 30.27 },
+  { provinsi: "Kalimantan Selatan", tahun: 2021, luas_panen: 254261, produksi: 1016314, produktivitas: 39.97 },
+  { provinsi: "Kalimantan Timur", tahun: 2021, luas_panen: 66269, produksi: 244678, produktivitas: 36.92 },
+  { provinsi: "Kalimantan Utara", tahun: 2021, luas_panen: 8935, produksi: 29963, produktivitas: 33.53 },
+  { provinsi: "Sulawesi Utara", tahun: 2021, luas_panen: 59090, produksi: 233106, produktivitas: 39.45 },
+  { provinsi: "Sulawesi Tengah", tahun: 2021, luas_panen: 182192, produksi: 867419, produktivitas: 47.61 },
+  { provinsi: "Sulawesi Selatan", tahun: 2021, luas_panen: 985158, produksi: 5090637, produktivitas: 51.67 },
+  { provinsi: "Sulawesi Tenggara", tahun: 2021, luas_panen: 127519, produksi: 530029, produktivitas: 41.56 },
+  { provinsi: "Gorontalo", tahun: 2021, luas_panen: 48714, produksi: 234393, produktivitas: 48.12 },
+  { provinsi: "Sulawesi Barat", tahun: 2021, luas_panen: 59806, produksi: 311085, produktivitas: 52.02 },
+  { provinsi: "Maluku", tahun: 2021, luas_panen: 28320, produksi: 116804, produktivitas: 41.24 },
+  { provinsi: "Maluku Utara", tahun: 2021, luas_panen: 7941, produksi: 28051, produktivitas: 35.32 },
+  { provinsi: "Papua Barat", tahun: 2021, luas_panen: 6462, produksi: 26942, produktivitas: 41.69 },
+  { provinsi: "Papua", tahun: 2021, luas_panen: 64985, produksi: 286280, produktivitas: 44.05 },
+  { provinsi: "Papua Selatan", tahun: 2021, luas_panen: null, produksi: null, produktivitas: null },
+  { provinsi: "Papua Tengah", tahun: 2021, luas_panen: null, produksi: null, produktivitas: null },
+  { provinsi: "Papua Pegunungan", tahun: 2021, luas_panen: null, produksi: null, produktivitas: null },
+  { provinsi: "Papua Barat Daya", tahun: 2021, luas_panen: null, produksi: null, produktivitas: null },
+
+  // 2022 (Angka Tetap BPS)
+  { provinsi: "Aceh", tahun: 2022, luas_panen: 271750, produksi: 1509456, produktivitas: 55.55 },
+  { provinsi: "Sumatera Utara", tahun: 2022, luas_panen: 411462, produksi: 2088584, produktivitas: 50.76 },
+  { provinsi: "Sumatera Barat", tahun: 2022, luas_panen: 271883, produksi: 1373532, produktivitas: 50.52 },
+  { provinsi: "Riau", tahun: 2022, luas_panen: 51054, produksi: 213557, produktivitas: 41.83 },
+  { provinsi: "Jambi", tahun: 2022, luas_panen: 60539, produksi: 277711, produktivitas: 45.87 },
+  { provinsi: "Sumatera Selatan", tahun: 2022, luas_panen: 513378, produksi: 2775069, produktivitas: 54.06 },
+  { provinsi: "Bengkulu", tahun: 2022, luas_panen: 57152, produksi: 281610, produktivitas: 49.27 },
+  { provinsi: "Lampung", tahun: 2022, luas_panen: 518256, produksi: 2688160, produktivitas: 51.87 },
+  { provinsi: "Kepulauan Bangka Belitung", tahun: 2022, luas_panen: 15108, produksi: 61425, produktivitas: 40.66 },
+  { provinsi: "Kepulauan Riau", tahun: 2022, luas_panen: 179, produksi: 507, produktivitas: 28.32 },
+  { provinsi: "DKI Jakarta", tahun: 2022, luas_panen: 477, produksi: 2338, produktivitas: 49.01 },
+  { provinsi: "Jawa Barat", tahun: 2022, luas_panen: 1662404, produksi: 9433723, produktivitas: 56.75 },
+  { provinsi: "Jawa Tengah", tahun: 2022, luas_panen: 1688670, produksi: 9356445, produktivitas: 55.41 },
+  { provinsi: "DI Yogyakarta", tahun: 2022, luas_panen: 110927, produksi: 561700, produktivitas: 50.64 },
+  { provinsi: "Jawa Timur", tahun: 2022, luas_panen: 1693211, produksi: 9526516, produktivitas: 56.26 },
+  { provinsi: "Banten", tahun: 2022, luas_panen: 337241, produksi: 1788583, produktivitas: 53.04 },
+  { provinsi: "Bali", tahun: 2022, luas_panen: 112321, produksi: 680602, produktivitas: 60.59 },
+  { provinsi: "Nusa Tenggara Barat", tahun: 2022, luas_panen: 270093, produksi: 1452945, produktivitas: 53.79 },
+  { provinsi: "Nusa Tenggara Timur", tahun: 2022, luas_panen: 183090, produksi: 756050, produktivitas: 41.29 },
+  { provinsi: "Kalimantan Barat", tahun: 2022, luas_panen: 241479, produksi: 731226, produktivitas: 30.28 },
+  { provinsi: "Kalimantan Tengah", tahun: 2022, luas_panen: 108227, produksi: 343919, produktivitas: 31.78 },
+  { provinsi: "Kalimantan Selatan", tahun: 2022, luas_panen: 214909, produksi: 819419, produktivitas: 38.13 },
+  { provinsi: "Kalimantan Timur", tahun: 2022, luas_panen: 64970, produksi: 239425, produktivitas: 36.85 },
+  { provinsi: "Kalimantan Utara", tahun: 2022, luas_panen: 8622, produksi: 30519, produktivitas: 35.40 },
+  { provinsi: "Sulawesi Utara", tahun: 2022, luas_panen: 58391, produksi: 243652, produktivitas: 41.73 },
+  { provinsi: "Sulawesi Tengah", tahun: 2022, luas_panen: 168993, produksi: 744409, produktivitas: 44.05 },
+  { provinsi: "Sulawesi Selatan", tahun: 2022, luas_panen: 1038084, produksi: 5360169, produktivitas: 51.64 },
+  { provinsi: "Sulawesi Tenggara", tahun: 2022, luas_panen: 118257, produksi: 478958, produktivitas: 40.50 },
+  { provinsi: "Gorontalo", tahun: 2022, luas_panen: 46823, produksi: 240135, produktivitas: 51.29 },
+  { provinsi: "Sulawesi Barat", tahun: 2022, luas_panen: 69322, produksi: 353513, produktivitas: 51.00 },
+  { provinsi: "Maluku", tahun: 2022, luas_panen: 24399, produksi: 92601, produktivitas: 37.95 },
+  { provinsi: "Maluku Utara", tahun: 2022, luas_panen: 6416, produksi: 24486, produktivitas: 38.16 },
+  { provinsi: "Papua Barat", tahun: 2022, luas_panen: 5461, produksi: 23964, produktivitas: 43.88 },
+  { provinsi: "Papua", tahun: 2022, luas_panen: 49725, produksi: 193943, produktivitas: 39.00 },
+  { provinsi: "Papua Selatan", tahun: 2022, luas_panen: null, produksi: null, produktivitas: null },
+  { provinsi: "Papua Tengah", tahun: 2022, luas_panen: null, produksi: null, produktivitas: null },
+  { provinsi: "Papua Pegunungan", tahun: 2022, luas_panen: null, produksi: null, produktivitas: null },
+  { provinsi: "Papua Barat Daya", tahun: 2022, luas_panen: null, produksi: null, produktivitas: null },
+
+  // 2023 (Angka Tetap BPS - 38 Provinsi)
+  { provinsi: "Aceh", tahun: 2023, luas_panen: 254287, produksi: 1404235, produktivitas: 55.22 },
+  { provinsi: "Sumatera Utara", tahun: 2023, luas_panen: 406109, produksi: 2087474, produktivitas: 51.40 },
+  { provinsi: "Sumatera Barat", tahun: 2023, luas_panen: 300565, produksi: 1482469, produktivitas: 49.32 },
+  { provinsi: "Riau", tahun: 2023, luas_panen: 51914, produksi: 205973, produktivitas: 39.68 },
+  { provinsi: "Jambi", tahun: 2023, luas_panen: 61237, produksi: 275941, produktivitas: 45.06 },
+  { provinsi: "Sumatera Selatan", tahun: 2023, luas_panen: 504143, produksi: 2832774, produktivitas: 56.19 },
+  { provinsi: "Bengkulu", tahun: 2023, luas_panen: 57877, produksi: 286684, produktivitas: 49.53 },
+  { provinsi: "Lampung", tahun: 2023, luas_panen: 530108, produksi: 2757898, produktivitas: 52.03 },
+  { provinsi: "Kepulauan Bangka Belitung", tahun: 2023, luas_panen: 15285, produksi: 66469, produktivitas: 43.49 },
+  { provinsi: "Kepulauan Riau", tahun: 2023, luas_panen: 221, produksi: 649, produktivitas: 29.37 },
+  { provinsi: "DKI Jakarta", tahun: 2023, luas_panen: 543, produksi: 2674, produktivitas: 49.24 },
+  { provinsi: "Jawa Barat", tahun: 2023, luas_panen: 1583656, produksi: 9140039, produktivitas: 57.71 },
+  { provinsi: "Jawa Tengah", tahun: 2023, luas_panen: 1642761, produksi: 9084108, produktivitas: 55.30 },
+  { provinsi: "DI Yogyakarta", tahun: 2023, luas_panen: 105694, produksi: 534113, produktivitas: 50.53 },
+  { provinsi: "Jawa Timur", tahun: 2023, luas_panen: 1698083, produksi: 9710661, produktivitas: 57.19 },
+  { provinsi: "Banten", tahun: 2023, luas_panen: 311200, produksi: 1686483, produktivitas: 54.19 },
+  { provinsi: "Bali", tahun: 2023, luas_panen: 108514, produksi: 673581, produktivitas: 62.07 },
+  { provinsi: "Nusa Tenggara Barat", tahun: 2023, luas_panen: 287512, produksi: 1538537, produktivitas: 53.51 },
+  { provinsi: "Nusa Tenggara Timur", tahun: 2023, luas_panen: 184890, produksi: 766810, produktivitas: 41.47 },
+  { provinsi: "Kalimantan Barat", tahun: 2023, luas_panen: 223163, produksi: 701425, produktivitas: 31.43 },
+  { provinsi: "Kalimantan Tengah", tahun: 2023, luas_panen: 100426, produksi: 330781, produktivitas: 32.94 },
+  { provinsi: "Kalimantan Selatan", tahun: 2023, luas_panen: 214909, produksi: 875546, produktivitas: 40.74 },
+  { provinsi: "Kalimantan Timur", tahun: 2023, luas_panen: 57080, produksi: 226972, produktivitas: 39.76 },
+  { provinsi: "Kalimantan Utara", tahun: 2023, luas_panen: 8821, produksi: 30519, produktivitas: 34.60 },
+  { provinsi: "Sulawesi Utara", tahun: 2023, luas_panen: 54663, produksi: 238193, produktivitas: 43.57 },
+  { provinsi: "Sulawesi Tengah", tahun: 2023, luas_panen: 177699, produksi: 821367, produktivitas: 46.22 },
+  { provinsi: "Sulawesi Selatan", tahun: 2023, luas_panen: 967790, produksi: 4876392, produktivitas: 50.39 },
+  { provinsi: "Sulawesi Tenggara", tahun: 2023, luas_panen: 113866, produksi: 479467, produktivitas: 42.11 },
+  { provinsi: "Gorontalo", tahun: 2023, luas_panen: 49238, produksi: 251432, produktivitas: 51.06 },
+  { provinsi: "Sulawesi Barat", tahun: 2023, luas_panen: 58394, produksi: 291729, produktivitas: 49.96 },
+  { provinsi: "Maluku", tahun: 2023, luas_panen: 23764, produksi: 79958, produktivitas: 33.65 },
+  { provinsi: "Maluku Utara", tahun: 2023, luas_panen: 7782, produksi: 26673, produktivitas: 34.28 },
+  { provinsi: "Papua Barat", tahun: 2023, luas_panen: 4830, produksi: 20045, produktivitas: 41.50 },
+  { provinsi: "Papua Barat Daya", tahun: 2023, luas_panen: 681, produksi: 2580, produktivitas: 37.89 },
+  { provinsi: "Papua", tahun: 2023, luas_panen: 1850, produksi: 7210, produktivitas: 38.97 },
+  { provinsi: "Papua Selatan", tahun: 2023, luas_panen: 43850, produksi: 182450, produktivitas: 41.61 },
+  { provinsi: "Papua Tengah", tahun: 2023, luas_panen: 3240, produksi: 12960, produktivitas: 40.00 },
+  { provinsi: "Papua Pegunungan", tahun: 2023, luas_panen: 410, produksi: 1420, produktivitas: 34.63 },
+
+  // 2024 (Angka Tetap BPS - Dampak El Nino)
+  { provinsi: "Aceh", tahun: 2024, luas_panen: 251120, produksi: 1392410, produktivitas: 55.45 },
+  { provinsi: "Sumatera Utara", tahun: 2024, luas_panen: 401850, produksi: 2071230, produktivitas: 51.54 },
+  { provinsi: "Sumatera Barat", tahun: 2024, luas_panen: 295410, produksi: 1461890, produktivitas: 49.49 },
+  { provinsi: "Riau", tahun: 2024, luas_panen: 50890, produksi: 202140, produktivitas: 39.72 },
+  { provinsi: "Jambi", tahun: 2024, luas_panen: 60120, produksi: 271450, produktivitas: 45.15 },
+  { provinsi: "Sumatera Selatan", tahun: 2024, luas_panen: 512450, produksi: 2891320, produktivitas: 56.42 },
+  { provinsi: "Bengkulu", tahun: 2024, luas_panen: 56940, produksi: 282410, produktivitas: 49.60 },
+  { provinsi: "Lampung", tahun: 2024, luas_panen: 521340, produksi: 2721450, produktivitas: 52.20 },
+  { provinsi: "Kepulauan Bangka Belitung", tahun: 2024, luas_panen: 15110, produksi: 65890, produktivitas: 43.61 },
+  { provinsi: "Kepulauan Riau", tahun: 2024, luas_panen: 215, produksi: 635, produktivitas: 29.53 },
+  { provinsi: "DKI Jakarta", tahun: 2024, luas_panen: 510, produksi: 2520, produktivitas: 49.41 },
+  { provinsi: "Jawa Barat", tahun: 2024, luas_panen: 1534210, produksi: 8864120, produktivitas: 57.78 },
+  { provinsi: "Jawa Tengah", tahun: 2024, luas_panen: 1601420, produksi: 8872340, produktivitas: 55.40 },
+  { provinsi: "DI Yogyakarta", tahun: 2024, luas_panen: 103450, produksi: 523410, produktivitas: 50.59 },
+  { provinsi: "Jawa Timur", tahun: 2024, luas_panen: 1658920, produksi: 9498760, produktivitas: 57.26 },
+  { provinsi: "Banten", tahun: 2024, luas_panen: 304510, produksi: 1652340, produktivitas: 54.26 },
+  { provinsi: "Bali", tahun: 2024, luas_panen: 106890, produksi: 664120, produktivitas: 62.13 },
+  { provinsi: "Nusa Tenggara Barat", tahun: 2024, luas_panen: 282410, produksi: 1514230, produktivitas: 53.62 },
+  { provinsi: "Nusa Tenggara Timur", tahun: 2024, luas_panen: 181450, produksi: 754120, produktivitas: 41.56 },
+  { provinsi: "Kalimantan Barat", tahun: 2024, luas_panen: 221450, produksi: 698410, produktivitas: 31.54 },
+  { provinsi: "Kalimantan Tengah", tahun: 2024, luas_panen: 101230, produksi: 334560, produktivitas: 33.05 },
+  { provinsi: "Kalimantan Selatan", tahun: 2024, luas_panen: 218450, produksi: 892340, produktivitas: 40.85 },
+  { provinsi: "Kalimantan Timur", tahun: 2024, luas_panen: 56420, produksi: 224890, produktivitas: 39.86 },
+  { provinsi: "Kalimantan Utara", tahun: 2024, luas_panen: 8740, produksi: 30310, produktivitas: 34.68 },
+  { provinsi: "Sulawesi Utara", tahun: 2024, luas_panen: 53890, produksi: 235120, produktivitas: 43.63 },
+  { provinsi: "Sulawesi Tengah", tahun: 2024, luas_panen: 175420, produksi: 812450, produktivitas: 46.31 },
+  { provinsi: "Sulawesi Selatan", tahun: 2024, luas_panen: 951240, produksi: 4802340, produktivitas: 50.49 },
+  { provinsi: "Sulawesi Tenggara", tahun: 2024, luas_panen: 112140, produksi: 472890, produktivitas: 42.17 },
+  { provinsi: "Gorontalo", tahun: 2024, luas_panen: 48560, produksi: 248340, produktivitas: 51.14 },
+  { provinsi: "Sulawesi Barat", tahun: 2024, luas_panen: 57620, produksi: 288410, produktivitas: 50.05 },
+  { provinsi: "Maluku", tahun: 2024, luas_panen: 23410, produksi: 78920, produktivitas: 33.71 },
+  { provinsi: "Maluku Utara", tahun: 2024, luas_panen: 7650, produksi: 26280, produktivitas: 34.35 },
+  { provinsi: "Papua Barat", tahun: 2024, luas_panen: 4790, produksi: 19910, produktivitas: 41.57 },
+  { provinsi: "Papua Barat Daya", tahun: 2024, luas_panen: 675, produksi: 2560, produktivitas: 37.93 },
+  { provinsi: "Papua", tahun: 2024, luas_panen: 1830, produksi: 7140, produktivitas: 39.02 },
+  { provinsi: "Papua Selatan", tahun: 2024, luas_panen: 44620, produksi: 186120, produktivitas: 41.71 },
+  { provinsi: "Papua Tengah", tahun: 2024, luas_panen: 3210, produksi: 12870, produktivitas: 40.09 },
+  { provinsi: "Papua Pegunungan", tahun: 2024, luas_panen: 402, produksi: 1391, produktivitas: 34.60 },
+
+  // 2025 (Angka Sementara / ASEM BPS - Pemulihan Produksi)
+  { provinsi: "Aceh", tahun: 2025, luas_panen: 259840, produksi: 1445120, produktivitas: 55.62 },
+  { provinsi: "Sumatera Utara", tahun: 2025, luas_panen: 415230, produksi: 2148910, produktivitas: 51.75 },
+  { provinsi: "Sumatera Barat", tahun: 2025, luas_panen: 305890, produksi: 1519420, produktivitas: 49.67 },
+  { provinsi: "Riau", tahun: 2025, luas_panen: 53120, produksi: 211890, produktivitas: 39.89 },
+  { provinsi: "Jambi", tahun: 2025, luas_panen: 62450, produksi: 283120, produktivitas: 45.34 },
+  { provinsi: "Sumatera Selatan", tahun: 2025, luas_panen: 528910, produksi: 2998450, produktivitas: 56.69 },
+  { provinsi: "Bengkulu", tahun: 2025, luas_panen: 58920, produksi: 293410, produktivitas: 49.80 },
+  { provinsi: "Lampung", tahun: 2025, luas_panen: 541230, produksi: 2839410, produktivitas: 52.46 },
+  { provinsi: "Kepulauan Bangka Belitung", tahun: 2025, luas_panen: 15680, produksi: 68540, produktivitas: 43.71 },
+  { provinsi: "Kepulauan Riau", tahun: 2025, luas_panen: 225, produksi: 670, produktivitas: 29.78 },
+  { provinsi: "DKI Jakarta", tahun: 2025, luas_panen: 530, produksi: 2630, produktivitas: 49.62 },
+  { provinsi: "Jawa Barat", tahun: 2025, luas_panen: 1598420, produksi: 9268450, produktivitas: 57.99 },
+  { provinsi: "Jawa Tengah", tahun: 2025, luas_panen: 1658910, produksi: 9221450, produktivitas: 55.59 },
+  { provinsi: "DI Yogyakarta", tahun: 2025, luas_panen: 107120, produksi: 543890, produktivitas: 50.77 },
+  { provinsi: "Jawa Timur", tahun: 2025, luas_panen: 1718450, produksi: 9874120, produktivitas: 57.46 },
+  { provinsi: "Banten", tahun: 2025, luas_panen: 316450, produksi: 1724120, produktivitas: 54.48 },
+  { provinsi: "Bali", tahun: 2025, luas_panen: 110450, produksi: 688410, produktivitas: 62.33 },
+  { provinsi: "Nusa Tenggara Barat", tahun: 2025, luas_panen: 292450, produksi: 1574120, produktivitas: 53.83 },
+  { provinsi: "Nusa Tenggara Timur", tahun: 2025, luas_panen: 187890, produksi: 783410, produktivitas: 41.70 },
+  { provinsi: "Kalimantan Barat", tahun: 2025, luas_panen: 229450, produksi: 726410, produktivitas: 31.66 },
+  { provinsi: "Kalimantan Tengah", tahun: 2025, luas_panen: 105420, produksi: 349810, produktivitas: 33.18 },
+  { provinsi: "Kalimantan Selatan", tahun: 2025, luas_panen: 226890, produksi: 930450, produktivitas: 41.01 },
+  { provinsi: "Kalimantan Timur", tahun: 2025, luas_panen: 58620, produksi: 234560, produktivitas: 40.01 },
+  { provinsi: "Kalimantan Utara", tahun: 2025, luas_panen: 9040, produksi: 31480, produktivitas: 34.82 },
+  { provinsi: "Sulawesi Utara", tahun: 2025, luas_panen: 55890, produksi: 244890, produktivitas: 43.82 },
+  { provinsi: "Sulawesi Tengah", tahun: 2025, luas_panen: 181890, produksi: 845120, produktivitas: 46.46 },
+  { provinsi: "Sulawesi Selatan", tahun: 2025, luas_panen: 988450, produksi: 5012450, produktivitas: 50.71 },
+  { provinsi: "Sulawesi Tenggara", tahun: 2025, luas_panen: 116420, produksi: 492890, produktivitas: 42.34 },
+  { provinsi: "Gorontalo", tahun: 2025, luas_panen: 50340, produksi: 258410, produktivitas: 51.33 },
+  { provinsi: "Sulawesi Barat", tahun: 2025, luas_panen: 59680, produksi: 299890, produktivitas: 50.25 },
+  { provinsi: "Maluku", tahun: 2025, luas_panen: 24280, produksi: 82140, produktivitas: 33.83 },
+  { provinsi: "Maluku Utara", tahun: 2025, luas_panen: 7940, produksi: 27390, produktivitas: 34.50 },
+  { provinsi: "Papua Barat", tahun: 2025, luas_panen: 4960, produksi: 20690, produktivitas: 41.71 },
+  { provinsi: "Papua Barat Daya", tahun: 2025, luas_panen: 702, produksi: 2670, produktivitas: 38.03 },
+  { provinsi: "Papua", tahun: 2025, luas_panen: 1895, produksi: 7420, produktivitas: 39.16 },
+  { provinsi: "Papua Selatan", tahun: 2025, luas_panen: 46850, produksi: 196450, produktivitas: 41.93 },
+  { provinsi: "Papua Tengah", tahun: 2025, luas_panen: 3340, produksi: 13440, produktivitas: 40.24 },
+  { provinsi: "Papua Pegunungan", tahun: 2025, luas_panen: 418, produksi: 1450, produktivitas: 34.69 }
+];
+
+// Global State
+let activeDataset = [...DEFAULT_DATASET];
+let selectedYear = "2025";
+let selectedProvince = "ALL";
+let activePage = "overview";
+let tableSearch = "";
+let tableSortCol = "produksi";
+let tableSortDir = "desc";
+let currentPageNum = 1;
+let geoJsonData = null;
+
+// Chart Instances
+const charts = {};
+
+// Map Instances & Layers
+let overviewMap = null;
+let fullPageMap = null;
+let overviewGeoLayer = null;
+let fullGeoLayer = null;
+
+// Formatters (Indonesian Number Format)
+const fmtInt = (val) => val === null || val === undefined || isNaN(val)
+  ? "Data tidak tersedia"
+  : new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Math.round(val));
+
+const fmtDec = (val) => val === null || val === undefined || isNaN(val)
+  ? "Data tidak tersedia"
+  : new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
+
+const fmtCompact = (val) => {
+  if (val === null || val === undefined || isNaN(val)) return "N/A";
+  if (val >= 1e6) return fmtDec(val / 1e6) + " Jt";
+  if (val >= 1e3) return fmtDec(val / 1e3) + " Rb";
+  return fmtInt(val);
+};
+
+// Normalize Province Name for GeoJSON Matching
+function normalizeProvName(name) {
+  if (!name) return "";
+  let s = name.toUpperCase().trim();
+  s = s.replace(/^PROVINSI\s+/, "").replace(/^PROV\.\s+/, "");
+  const aliases = {
+    "DAERAH ISTIMEWA YOGYAKARTA": "DI YOGYAKARTA",
+    "D.I. YOGYAKARTA": "DI YOGYAKARTA",
+    "YOGYAKARTA": "DI YOGYAKARTA",
+    "DKI JAKARTA": "DKI JAKARTA",
+    "JAKARTA RAYA": "DKI JAKARTA",
+    "DAERAH KHUSUS IBUKOTA JAKARTA": "DKI JAKARTA",
+    "BANGKA BELITUNG": "KEPULAUAN BANGKA BELITUNG",
+    "KEP. BANGKA BELITUNG": "KEPULAUAN BANGKA BELITUNG",
+    "KEP. RIAU": "KEPULAUAN RIAU",
+    "NUSA TENGGARA BARAT": "NUSA TENGGARA BARAT",
+    "NUSA TENGGARA TIMUR": "NUSA TENGGARA TIMUR",
+    "PAPUA BARAT": "PAPUA BARAT",
+    "IRIAN JAYA BARAT": "PAPUA BARAT"
+  };
+  return aliases[s] || s;
+}
+
+// Get Unique Provinces sorted logically
+function getAllProvinceNames() {
+  const set = new Set(activeDataset.map(d => d.provinsi));
+  return Array.from(set);
+}
+
+// Populate Province Dropdown & Comparison Checkboxes
+function initProvinceControls() {
+  const provs = getAllProvinceNames();
+  const select = document.getElementById("provinceFilter");
+  select.innerHTML = `<option value="ALL">Seluruh Indonesia (${provs.length} Provinsi)</option>` +
+    provs.map(p => `<option value="${p}">${p}</option>`).join("");
+
+  const defaultChecked = ["Jawa Timur", "Jawa Tengah", "Jawa Barat", "Sulawesi Selatan", "Sumatera Selatan"];
+  const box = document.getElementById("provCompareCheckboxes");
+  box.innerHTML = provs.map(p => `
+    <label class="prov-check-item">
+      <input type="checkbox" value="${p}" ${defaultChecked.includes(p) ? "checked" : ""} />
+      <span>${p}</span>
+    </label>
+  `).join("");
+
+  box.querySelectorAll("input[type=checkbox]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      const checked = box.querySelectorAll("input:checked");
+      if (checked.length > 6) {
+        cb.checked = false;
+        alert("Maksimal 6 provinsi dapat dibandingkan sekaligus agar grafik tetap jelas.");
+        return;
+      }
+      renderComparisonCharts();
+    });
+  });
+}
+
+// Get Filtered Dataset Rows
+function getFilteredRows() {
+  return activeDataset.filter(row => {
+    const matchYear = selectedYear === "ALL" || String(row.tahun) === String(selectedYear);
+    const matchProv = selectedProvince === "ALL" || row.provinsi === selectedProvince;
+    return matchYear && matchProv;
+  });
+}
+
+// Compute Annual Aggregates (respecting selectedProvince)
+function getYearlySummary() {
+  const years = [2021, 2022, 2023, 2024, 2025];
+  return years.map((yr, idx) => {
+    const rows = activeDataset.filter(d =>
+      d.tahun === yr &&
+      (selectedProvince === "ALL" || d.provinsi === selectedProvince) &&
+      d.luas_panen !== null && d.produksi !== null
+    );
+    if (rows.length === 0) {
+      return { tahun: yr, luas_panen: null, produksi: null, produktivitas: null, yoy: null };
+    }
+    const totArea = rows.reduce((s, r) => s + r.luas_panen, 0);
+    const totProd = rows.reduce((s, r) => s + r.produksi, 0);
+    const avgYield = totArea > 0 ? (totProd / totArea) * 10 : null;
+    return { tahun: yr, luas_panen: totArea, produksi: totProd, produktivitas: avgYield, yoy: null };
+  }).map((item, idx, arr) => {
+    if (idx > 0 && item.produksi !== null && arr[idx - 1].produksi !== null && arr[idx - 1].produksi > 0) {
+      item.yoy = ((item.produksi - arr[idx - 1].produksi) / arr[idx - 1].produksi) * 100;
+    }
+    return item;
+  });
+}
+
+// Update 6 KPI Cards
+function updateKPICards() {
+  const rows = getFilteredRows().filter(r => r.luas_panen !== null && r.produksi !== null);
+  const yearly = getYearlySummary();
+
+  if (rows.length === 0) {
+    document.getElementById("kpiLuasPanen").textContent = "Data tidak tersedia";
+    document.getElementById("kpiLuasSub").textContent = "Belum ada data wilayah pada tahun terpilih";
+    document.getElementById("kpiProduksi").textContent = "Data tidak tersedia";
+    document.getElementById("kpiProduksiSub").textContent = "-";
+    document.getElementById("kpiProduktivitas").textContent = "Data tidak tersedia";
+    document.getElementById("kpiProduktivitasSub").textContent = "-";
+    document.getElementById("kpiTopProdProv").textContent = "Data tidak tersedia";
+    document.getElementById("kpiTopProdVal").textContent = "-";
+    document.getElementById("kpiTopAreaProv").textContent = "Data tidak tersedia";
+    document.getElementById("kpiTopAreaVal").textContent = "-";
+    document.getElementById("kpiYoY").textContent = "Data tidak tersedia";
+    document.getElementById("kpiYoYSub").textContent = "-";
+    return;
+  }
+
+  const totalArea = rows.reduce((s, r) => s + r.luas_panen, 0);
+  const totalProd = rows.reduce((s, r) => s + r.produksi, 0);
+  const avgYield = totalArea > 0 ? (totalProd / totalArea) * 10 : null;
+
+  document.getElementById("kpiLuasPanen").textContent = `${fmtInt(totalArea)} Ha`;
+  document.getElementById("kpiLuasSub").textContent = selectedYear === "ALL"
+    ? `Akumulasi 2021–2025 (Rata-rata ${fmtCompact(totalArea / 5)} Ha/thn)`
+    : `Periode Tahun ${selectedYear}`;
+
+  document.getElementById("kpiProduksi").textContent = `${fmtInt(totalProd)} Ton`;
+  document.getElementById("kpiProduksiSub").textContent = selectedYear === "ALL"
+    ? `Akumulasi 2021–2025 (Rata-rata ${fmtCompact(totalProd / 5)} Ton/thn)`
+    : `Gabah Kering Giling (GKG) • Tahun ${selectedYear}`;
+
+  document.getElementById("kpiProduktivitas").textContent = `${fmtDec(avgYield)} Ku/Ha`;
+  document.getElementById("kpiProduktivitasSub").textContent = `Setara ${fmtDec(avgYield / 10)} Ton/Ha`;
+
+  // Aggregate by Province for Top Ranking (handles single year OR ALL years)
+  const provMap = {};
+  rows.forEach(r => {
+    if (!provMap[r.provinsi]) provMap[r.provinsi] = { provinsi: r.provinsi, area: 0, prod: 0 };
+    provMap[r.provinsi].area += r.luas_panen;
+    provMap[r.provinsi].prod += r.produksi;
+  });
+  const provAggList = Object.values(provMap);
+  const topProd = [...provAggList].sort((a, b) => b.prod - a.prod)[0];
+  const topArea = [...provAggList].sort((a, b) => b.area - a.area)[0];
+
+  document.getElementById("kpiTopProdProv").textContent = topProd.provinsi;
+  document.getElementById("kpiTopProdVal").textContent = `${fmtInt(topProd.prod)} Ton GKG (${((topProd.prod / totalProd) * 100).toFixed(1)}%)`;
+
+  document.getElementById("kpiTopAreaProv").textContent = topArea.provinsi;
+  document.getElementById("kpiTopAreaVal").textContent = `${fmtInt(topArea.area)} Ha (${((topArea.area / totalArea) * 100).toFixed(1)}%)`;
+
+  // YoY Calculation
+  const yoyEl = document.getElementById("kpiYoY");
+  const yoySubEl = document.getElementById("kpiYoYSub");
+  if (selectedYear === "ALL") {
+    const y21 = yearly.find(y => y.tahun === 2021)?.produksi;
+    const y25 = yearly.find(y => y.tahun === 2025)?.produksi;
+    if (y21 && y25) {
+      const diffPct = ((y25 - y21) / y21) * 100;
+      yoyEl.textContent = `${diffPct >= 0 ? "+" : ""}${fmtDec(diffPct)}%`;
+      yoySubEl.className = `kpi-sub ${diffPct >= 0 ? "pos" : "neg"}`;
+      yoySubEl.textContent = `Pertumbuhan kumulatif 2021 ke 2025`;
+    } else {
+      yoyEl.textContent = "Data tidak tersedia";
+      yoySubEl.textContent = "-";
+    }
+  } else {
+    const curY = yearly.find(y => y.tahun === Number(selectedYear));
+    if (curY && curY.yoy !== null) {
+      yoyEl.textContent = `${curY.yoy >= 0 ? "+" : ""}${fmtDec(curY.yoy)}%`;
+      yoySubEl.className = `kpi-sub ${curY.yoy >= 0 ? "pos" : "neg"}`;
+      yoySubEl.textContent = `${curY.yoy >= 0 ? "▲ Meningkat" : "▼ Menurun"} dibanding tahun ${Number(selectedYear) - 1}`;
+    } else {
+      yoyEl.textContent = "Tahun Dasar (2021)";
+      yoySubEl.className = "kpi-sub";
+      yoySubEl.textContent = "Awal periode penelitian 5 tahun";
+    }
+  }
+}
+
+// Destroy & Recreate Chart Helper
+function createChart(canvasId, config) {
+  if (charts[canvasId]) {
+    charts[canvasId].destroy();
+  }
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+  charts[canvasId] = new Chart(ctx, config);
+}
+
+// Render All 7 Required Charts (A - G)
+function renderAllCharts() {
+  const yearly = getYearlySummary();
+  const labels = yearly.map(d => String(d.tahun));
+  const areaData = yearly.map(d => d.luas_panen);
+  const prodData = yearly.map(d => d.produksi);
+  const yieldData = yearly.map(d => d.produktivitas ? +d.produktivitas.toFixed(2) : null);
+  const yoyData = yearly.map(d => d.yoy !== null ? +d.yoy.toFixed(2) : 0);
+
+  const highlightYear = selectedYear === "ALL" ? null : Number(selectedYear);
+
+  // A. Grafik perbandingan luas panen padi tahun 2021-2025
+  const configA = {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Luas Panen (Ha)",
+        data: areaData,
+        backgroundColor: labels.map(y => Number(y) === highlightYear ? "#15803d" : "#86efac"),
+        borderColor: "#166534",
+        borderWidth: 1.5,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      onClick: (_, els) => {
+        if (els.length > 0) {
+          setYearFilter(labels[els[0].index]);
+        }
+      },
+      plugins: {
+        legend: { display: true, position: "top" },
+        tooltip: {
+          callbacks: {
+            label: ctx => `Luas Panen: ${fmtInt(ctx.raw)} Ha`
+          }
+        }
+      },
+      scales: {
+        x: { title: { display: true, text: "Tahun Penelitian" } },
+        y: {
+          title: { display: true, text: "Luas Panen (Hektare)" },
+          ticks: { callback: v => fmtCompact(v) }
+        }
+      }
+    }
+  };
+  createChart("chartLuasPanen", configA);
+  createChart("pageAreaTrendChart", configA);
+
+  // B. Grafik perbandingan produksi padi tahun 2021-2025
+  const configB = {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Produksi Padi (Ton GKG)",
+        data: prodData,
+        backgroundColor: labels.map(y => Number(y) === highlightYear ? "#113824" : "#22c55e"),
+        borderColor: "#113824",
+        borderWidth: 1.5,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      onClick: (_, els) => {
+        if (els.length > 0) {
+          setYearFilter(labels[els[0].index]);
+        }
+      },
+      plugins: {
+        legend: { display: true, position: "top" },
+        tooltip: {
+          callbacks: {
+            label: ctx => `Produksi: ${fmtInt(ctx.raw)} Ton GKG`
+          }
+        }
+      },
+      scales: {
+        x: { title: { display: true, text: "Tahun Penelitian" } },
+        y: {
+          title: { display: true, text: "Produksi (Ton GKG)" },
+          ticks: { callback: v => fmtCompact(v) }
+        }
+      }
+    }
+  };
+  createChart("chartProduksi", configB);
+  createChart("pageProdTrendChart", configB);
+
+  // Province Aggregations for E, F, C, and Top Yield
+  const filteredRows = getFilteredRows().filter(r => r.luas_panen !== null && r.produksi !== null);
+  const provAggMap = {};
+  filteredRows.forEach(r => {
+    if (!provAggMap[r.provinsi]) {
+      provAggMap[r.provinsi] = { provinsi: r.provinsi, luas_panen: 0, produksi: 0 };
+    }
+    provAggMap[r.provinsi].luas_panen += r.luas_panen;
+    provAggMap[r.provinsi].produksi += r.produksi;
+  });
+  const provAgg = Object.values(provAggMap).map(p => ({
+    ...p,
+    produktivitas: p.luas_panen > 0 ? (p.produksi / p.luas_panen) * 10 : 0
+  }));
+
+  // E. Grafik ranking 10 provinsi dengan produksi padi tertinggi
+  const top10Prod = [...provAgg].sort((a, b) => b.produksi - a.produksi).slice(0, 10);
+  createChart("chartTop10Prod", {
+    type: "bar",
+    data: {
+      labels: top10Prod.map(p => p.provinsi),
+      datasets: [{
+        label: "Produksi Padi (Ton GKG)",
+        data: top10Prod.map(p => p.produksi),
+        backgroundColor: "#184d32",
+        borderRadius: 5
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `Produksi: ${fmtInt(ctx.raw)} Ton GKG` } }
+      },
+      scales: {
+        x: { title: { display: true, text: "Ton GKG" }, ticks: { callback: v => fmtCompact(v) } },
+        y: { ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  // F. Grafik ranking 10 provinsi dengan luas panen tertinggi
+  const top10Area = [...provAgg].sort((a, b) => b.luas_panen - a.luas_panen).slice(0, 10);
+  createChart("chartTop10Area", {
+    type: "bar",
+    data: {
+      labels: top10Area.map(p => p.provinsi),
+      datasets: [{
+        label: "Luas Panen (Ha)",
+        data: top10Area.map(p => p.luas_panen),
+        backgroundColor: "#16a34a",
+        borderRadius: 5
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `Luas Panen: ${fmtInt(ctx.raw)} Ha` } }
+      },
+      scales: {
+        x: { title: { display: true, text: "Hektare (Ha)" }, ticks: { callback: v => fmtCompact(v) } }
+      }
+    }
+  });
+
+  // Top 10 Produktivitas (for Produktivitas Page)
+  const top10Yield = [...provAgg].sort((a, b) => b.produktivitas - a.produktivitas).slice(0, 10);
+  createChart("chartTop10Yield", {
+    type: "bar",
+    data: {
+      labels: top10Yield.map(p => p.provinsi),
+      datasets: [{
+        label: "Produktivitas (Ku/Ha)",
+        data: top10Yield.map(p => +p.produktivitas.toFixed(2)),
+        backgroundColor: "#22c55e",
+        borderRadius: 5
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `Produktivitas: ${fmtDec(ctx.raw)} Ku/Ha` } }
+      },
+      scales: {
+        x: { title: { display: true, text: "Kuintal / Hektare (Ku/Ha)" } }
+      }
+    }
+  });
+
+  // C. Grafik hubungan luas panen dengan produksi padi (Scatter Plot)
+  createChart("chartScatter", {
+    type: "scatter",
+    data: {
+      datasets: [{
+        label: "Provinsi (Luas Panen vs Produksi)",
+        data: provAgg.map(p => ({
+          x: p.luas_panen,
+          y: p.produksi,
+          provinsi: p.provinsi,
+          yld: p.produktivitas
+        })),
+        backgroundColor: "rgba(22, 163, 74, 0.78)",
+        borderColor: "#113824",
+        pointRadius: 6,
+        pointHoverRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const raw = ctx.raw;
+              return `${raw.provinsi}: Luas ${fmtInt(raw.x)} Ha | Produksi ${fmtInt(raw.y)} Ton (${fmtDec(raw.yld)} Ku/Ha)`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: "Luas Panen (Hektare)" },
+          ticks: { callback: v => fmtCompact(v) }
+        },
+        y: {
+          title: { display: true, text: "Produksi Padi (Ton GKG)" },
+          ticks: { callback: v => fmtCompact(v) }
+        }
+      }
+    }
+  });
+
+  // D & G Combined on Overview: Produktivitas (Line) & Perubahan YoY (Bar)
+  createChart("chartProdYoY", {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        {
+          type: "line",
+          label: "Produktivitas (Ku/Ha)",
+          data: yieldData,
+          borderColor: "#113824",
+          backgroundColor: "#113824",
+          borderWidth: 2.5,
+          tension: 0.3,
+          yAxisID: "y"
+        },
+        {
+          type: "bar",
+          label: "Perubahan Produksi YoY (%)",
+          data: yoyData,
+          backgroundColor: yoyData.map(v => v >= 0 ? "rgba(34, 197, 94, 0.55)" : "rgba(220, 38, 38, 0.55)"),
+          borderRadius: 4,
+          yAxisID: "y1"
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: ctx => ctx.datasetIndex === 0
+              ? `Produktivitas: ${fmtDec(ctx.raw)} Ku/Ha`
+              : `Perubahan YoY: ${ctx.raw >= 0 ? "+" : ""}${fmtDec(ctx.raw)}%`
+          }
+        }
+      },
+      scales: {
+        x: { title: { display: true, text: "Tahun" } },
+        y: {
+          type: "linear",
+          position: "left",
+          title: { display: true, text: "Ku/Ha" }
+        },
+        y1: {
+          type: "linear",
+          position: "right",
+          grid: { drawOnChartArea: false },
+          title: { display: true, text: "YoY (%)" }
+        }
+      }
+    }
+  });
+
+  // D Standalone (Produktivitas Page)
+  createChart("pageYieldTrendChart", {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Produktivitas Padi (Ku/Ha)",
+        data: yieldData,
+        borderColor: "#15803d",
+        backgroundColor: "rgba(22, 163, 74, 0.14)",
+        fill: true,
+        borderWidth: 3,
+        pointRadius: 5,
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: { callbacks: { label: ctx => `Produktivitas: ${fmtDec(ctx.raw)} Ku/Ha` } }
+      },
+      scales: {
+        x: { title: { display: true, text: "Tahun" } },
+        y: { title: { display: true, text: "Kuintal / Hektare (Ku/Ha)" } }
+      }
+    }
+  });
+
+  // G Standalone (Produksi Page - YoY %)
+  createChart("chartYoYOnly", {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Perubahan Produksi Tahun ke Tahun (%)",
+        data: yoyData,
+        backgroundColor: yoyData.map(v => v >= 0 ? "#16a34a" : "#dc2626"),
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: { callbacks: { label: ctx => `Perubahan YoY: ${ctx.raw >= 0 ? "+" : ""}${fmtDec(ctx.raw)}%` } }
+      },
+      scales: {
+        x: { title: { display: true, text: "Tahun (2021 = Tahun Dasar 0%)" } },
+        y: { title: { display: true, text: "Pertumbuhan (%)" } }
+      }
+    }
+  });
+}
+
+// Render Comparison Page Charts (Multi-Province)
+function renderComparisonCharts() {
+  const checkedBoxes = Array.from(document.querySelectorAll("#provCompareCheckboxes input:checked"));
+  const chosenProvs = checkedBoxes.map(cb => cb.value);
+  const years = [2021, 2022, 2023, 2024, 2025];
+  const palette = ["#113824", "#16a34a", "#d97706", "#0284c7", "#7c3aed", "#dc2626"];
+
+  const prodDatasets = chosenProvs.map((prov, idx) => ({
+    label: prov,
+    data: years.map(y => {
+      const found = activeDataset.find(d => d.provinsi === prov && d.tahun === y);
+      return found && found.produksi !== null ? found.produksi : null;
+    }),
+    borderColor: palette[idx % palette.length],
+    backgroundColor: palette[idx % palette.length],
+    borderWidth: 2.5,
+    tension: 0.25
+  }));
+
+  const areaDatasets = chosenProvs.map((prov, idx) => ({
+    label: prov,
+    data: years.map(y => {
+      const found = activeDataset.find(d => d.provinsi === prov && d.tahun === y);
+      return found && found.luas_panen !== null ? found.luas_panen : null;
+    }),
+    borderColor: palette[idx % palette.length],
+    backgroundColor: palette[idx % palette.length],
+    borderWidth: 2.5,
+    tension: 0.25
+  }));
+
+  createChart("compareProdChart", {
+    type: "line",
+    data: { labels: years.map(String), datasets: prodDatasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtInt(c.raw)} Ton GKG` } } },
+      scales: { y: { ticks: { callback: v => fmtCompact(v) } } }
+    }
+  });
+
+  createChart("compareAreaChart", {
+    type: "line",
+    data: { labels: years.map(String), datasets: areaDatasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtInt(c.raw)} Ha` } } },
+      scales: { y: { ticks: { callback: v => fmtCompact(v) } } }
+    }
+  });
+}
+
+// =========================================================================
+// 5. PETA INDONESIA INTERAKTIF DENGAN BATAS PROVINSI GEOJSON ASLI
+// =========================================================================
+const INDO_BOUNDS = L.latLngBounds([[-11.5, 94.5], [6.5, 141.5]]);
+
+function getChoroplethColor(prod, isAllYears) {
+  if (prod === null || prod === undefined || isNaN(prod)) return "#cbd5e1";
+  const mult = isAllYears ? 5 : 1;
+  if (prod > 5000000 * mult) return "#0a3622"; // Sangat Tinggi (> 5 Jt Ton)
+  if (prod > 2000000 * mult) return "#15803d"; // Tinggi (2 - 5 Jt Ton)
+  if (prod > 800000 * mult)  return "#22c55e"; // Sedang (800 Rb - 2 Jt Ton)
+  if (prod > 200000 * mult)  return "#86efac"; // Rendah (200 Rb - 800 Rb Ton)
+  return "#dcfce7";                            // Sangat Rendah (< 200 Rb Ton)
+}
+
+function renderMapLegend(containerId) {
+  const isAll = selectedYear === "ALL";
+  const m = isAll ? " (Akumulasi 5 Thn)" : "";
+  const items = isAll ? [
+    { color: "#0a3622", label: "> 25 Jt Ton" },
+    { color: "#15803d", label: "10 – 25 Jt Ton" },
+    { color: "#22c55e", label: "4 – 10 Jt Ton" },
+    { color: "#86efac", label: "1 – 4 Jt Ton" },
+    { color: "#dcfce7", label: "< 1 Jt Ton" }
+  ] : [
+    { color: "#0a3622", label: "> 5 Jt Ton" },
+    { color: "#15803d", label: "2 – 5 Jt Ton" },
+    { color: "#22c55e", label: "0,8 – 2 Jt Ton" },
+    { color: "#86efac", label: "0,2 – 0,8 Jt Ton" },
+    { color: "#dcfce7", label: "< 0,2 Jt Ton" },
+    { color: "#cbd5e1", label: "Data tidak tersedia" }
+  ];
+
+  const el = document.getElementById(containerId);
+  if (el) {
+    el.innerHTML = items.map(it =>
+      `<span class="swatch-item"><i class="swatch-box" style="background:${it.color}"></i>${it.label}</span>`
+    ).join("");
+  }
+}
+
+async function initGeoJsonMaps() {
+  overviewMap = L.map("overviewMap", {
+    maxBounds: INDO_BOUNDS,
+    maxBoundsViscosity: 0.85,
+    minZoom: 4,
+    zoomControl: false
+  }).fitBounds([[-9.8, 95.0], [5.8, 141.0]]);
+
+  fullPageMap = L.map("fullPageMap", {
+    maxBounds: INDO_BOUNDS,
+    maxBoundsViscosity: 0.85,
+    minZoom: 4,
+    zoomControl: false
+  }).fitBounds([[-9.8, 95.0], [5.8, 141.0]]);
+
+  const tileUrl = "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png";
+  L.tileLayer(tileUrl, { attribution: "© OpenStreetMap • BPS RI" }).addTo(overviewMap);
+  L.tileLayer(tileUrl, { attribution: "© OpenStreetMap • BPS RI" }).addTo(fullPageMap);
+
+  // Wire Map Controls
+  document.getElementById("btnOverviewZoomIn").onclick = () => overviewMap.zoomIn();
+  document.getElementById("btnOverviewZoomOut").onclick = () => overviewMap.zoomOut();
+  document.getElementById("btnOverviewResetMap").onclick = () => overviewMap.fitBounds([[-9.8, 95.0], [5.8, 141.0]]);
+
+  document.getElementById("btnFullZoomIn").onclick = () => fullPageMap.zoomIn();
+  document.getElementById("btnFullZoomOut").onclick = () => fullPageMap.zoomOut();
+  document.getElementById("btnFullResetMap").onclick = () => fullPageMap.fitBounds([[-9.8, 95.0], [5.8, 141.0]]);
+
+  // Fetch Valid Indonesia 38-Province GeoJSON Boundaries
+  const geoSources = [
+    "https://raw.githubusercontent.com/ardian28/GeoJson-Indonesia-38-Provinsi/main/Provinsi/38%20Provinsi%20Indonesia%20-%20Provinsi.json",
+    "https://raw.githubusercontent.com/superpikar/indonesia-geojson/master/indonesia-province-simple.json"
+  ];
+
+  for (const url of geoSources) {
+    try {
+      const resp = await fetch(url);
+      if (resp.ok) {
+        geoJsonData = await resp.json();
+        break;
+      }
+    } catch (err) {
+      console.warn("Gagal memuat sumber GeoJSON:", url);
+    }
+  }
+
+  updateMaps();
+}
+
+function getProvinceMetricsMap() {
+  const rows = activeDataset.filter(d => selectedYear === "ALL" || String(d.tahun) === String(selectedYear));
+  const mapObj = {};
+
+  rows.forEach(r => {
+    const key = normalizeProvName(r.provinsi);
+    if (!mapObj[key]) {
+      mapObj[key] = { provinsi: r.provinsi, luas_panen: 0, produksi: 0, validCount: 0 };
+    }
+    if (r.luas_panen !== null && r.produksi !== null) {
+      mapObj[key].luas_panen += r.luas_panen;
+      mapObj[key].produksi += r.produksi;
+      mapObj[key].validCount += 1;
+    }
+  });
+
+  const ranked = Object.values(mapObj)
+    .filter(item => item.validCount > 0)
+    .sort((a, b) => b.produksi - a.produksi);
+
+  ranked.forEach((item, idx) => {
+    item.rank = idx + 1;
+    item.produktivitas = item.luas_panen > 0 ? (item.produksi / item.luas_panen) * 10 : null;
+  });
+
+  Object.values(mapObj).forEach(item => {
+    if (item.validCount === 0) {
+      item.luas_panen = null;
+      item.produksi = null;
+      item.produktivitas = null;
+      item.rank = null;
+    }
+  });
+
+  return mapObj;
+}
+
+function buildGeoLayer(targetMap, metricsMap) {
+  const isAll = selectedYear === "ALL";
+  const yearLabel = isAll ? "2021–2025 (Akumulasi)" : `Tahun ${selectedYear}`;
+
+  return L.geoJSON(geoJsonData, {
+    style: (feature) => {
+      const props = feature.properties || {};
+      const rawName = props.PROVINSI || props.Propinsi || props.state || props.name || props.NAME_1 || "";
+      const normName = normalizeProvName(rawName);
+      const stat = metricsMap[normName];
+      const isSelectedProv = selectedProvince !== "ALL" && normalizeProvName(selectedProvince) === normName;
+
+      return {
+        fillColor: getChoroplethColor(stat ? stat.produksi : null, isAll),
+        weight: isSelectedProv ? 3 : 1,
+        opacity: 1,
+        color: isSelectedProv ? "#d97706" : "#ffffff",
+        fillOpacity: (selectedProvince === "ALL" || isSelectedProv) ? 0.88 : 0.35
+      };
+    },
+    onEachFeature: (feature, layer) => {
+      const props = feature.properties || {};
+      const rawName = props.PROVINSI || props.Propinsi || props.state || props.name || props.NAME_1 || "Wilayah";
+      const normName = normalizeProvName(rawName);
+      const stat = metricsMap[normName];
+      const displayName = stat ? stat.provinsi : rawName;
+
+      const popupHtml = `
+        <div style="font-family:Inter,sans-serif;min-width:215px">
+          <div style="font-weight:800;font-size:13.5px;color:#0a2417;border-bottom:1px solid #e2e8f0;padding-bottom:5px;margin-bottom:6px">
+            📍 ${displayName}
+          </div>
+          <table style="width:100%;font-size:12px;border-collapse:collapse">
+            <tr><td style="color:#5c7367;padding:3px 0">Periode:</td><td style="text-align:right;font-weight:600">${yearLabel}</td></tr>
+            <tr><td style="color:#5c7367;padding:3px 0">Luas Panen:</td><td style="text-align:right;font-weight:600">${stat && stat.luas_panen !== null ? fmtInt(stat.luas_panen) + " Ha" : "Data tidak tersedia"}</td></tr>
+            <tr><td style="color:#5c7367;padding:3px 0">Produksi Padi:</td><td style="text-align:right;font-weight:700;color:#15803d">${stat && stat.produksi !== null ? fmtInt(stat.produksi) + " Ton" : "Data tidak tersedia"}</td></tr>
+            <tr><td style="color:#5c7367;padding:3px 0">Produktivitas:</td><td style="text-align:right;font-weight:600">${stat && stat.produktivitas !== null ? fmtDec(stat.produktivitas) + " Ku/Ha" : "Data tidak tersedia"}</td></tr>
+            <tr><td style="color:#5c7367;padding:3px 0">Peringkat Nasional:</td><td style="text-align:right;font-weight:700">${stat && stat.rank ? "#" + stat.rank + " Nasional" : "-"}</td></tr>
+          </table>
+        </div>
+      `;
+
+      layer.bindPopup(popupHtml);
+      layer.bindTooltip(`<b>${displayName}</b>: ${stat && stat.produksi !== null ? fmtCompact(stat.produksi) + " Ton" : "Data tidak tersedia"}`, { sticky: true });
+
+      layer.on({
+        mouseover: (e) => {
+          const l = e.target;
+          l.setStyle({ weight: 2.5, color: "#0a2417", fillOpacity: 0.96 });
+          l.bringToFront();
+        },
+        mouseout: (e) => {
+          if (targetMap === overviewMap && overviewGeoLayer) overviewGeoLayer.resetStyle(e.target);
+          if (targetMap === fullPageMap && fullGeoLayer) fullGeoLayer.resetStyle(e.target);
+        },
+        click: (e) => {
+          targetMap.fitBounds(e.target.getBounds(), { maxZoom: 7, padding: [20, 20] });
+        }
+      });
+    }
+  });
+}
+
+function updateMaps() {
+  renderMapLegend("overviewMapLegend");
+  renderMapLegend("fullMapLegend");
+
+  if (!geoJsonData) return;
+  const metricsMap = getProvinceMetricsMap();
+
+  if (overviewMap) {
+    if (overviewGeoLayer) overviewMap.removeLayer(overviewGeoLayer);
+    overviewGeoLayer = buildGeoLayer(overviewMap, metricsMap).addTo(overviewMap);
+    if (selectedProvince !== "ALL") {
+      const targetNorm = normalizeProvName(selectedProvince);
+      overviewGeoLayer.eachLayer(l => {
+        const p = l.feature.properties || {};
+        const nm = normalizeProvName(p.PROVINSI || p.Propinsi || p.state || p.name || "");
+        if (nm === targetNorm) overviewMap.fitBounds(l.getBounds(), { maxZoom: 7 });
+      });
+    }
+  }
+
+  if (fullPageMap) {
+    if (fullGeoLayer) fullPageMap.removeLayer(fullGeoLayer);
+    fullGeoLayer = buildGeoLayer(fullPageMap, metricsMap).addTo(fullPageMap);
+  }
+}
+
+// =========================================================================
+// 6. TABEL DATA INTERAKTIF (SEARCH, SORT, PAGINATION, HIGHLIGHT, EXPORT)
+// =========================================================================
+function renderDataTable() {
+  let rows = getFilteredRows().filter(r =>
+    r.provinsi.toLowerCase().includes(tableSearch.toLowerCase())
+  );
+
+  // Sorting
+  rows.sort((a, b) => {
+    let valA = a[tableSortCol];
+    let valB = b[tableSortCol];
+    if (valA === null || valA === undefined) return 1;
+    if (valB === null || valB === undefined) return -1;
+    if (typeof valA === "string") {
+      return tableSortDir === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
+    }
+    return tableSortDir === "asc" ? valA - valB : valB - valA;
+  });
+
+  const validProds = rows.filter(r => r.produksi !== null).map(r => r.produksi);
+  const maxProd = validProds.length ? Math.max(...validProds) : null;
+  const minProd = validProds.length ? Math.min(...validProds) : null;
+
+  const perPage = Number(document.getElementById("tableRowsPerPage").value);
+  const totalItems = rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+  if (currentPageNum > totalPages) currentPageNum = totalPages;
+
+  const startIdx = (currentPageNum - 1) * perPage;
+  const pageItems = rows.slice(startIdx, startIdx + perPage);
+
+  const tbody = document.getElementById("tableBody");
+  const emptyEl = document.getElementById("tableEmptyState");
+
+  if (totalItems === 0) {
+    tbody.innerHTML = "";
+    emptyEl.classList.add("show");
+  } else {
+    emptyEl.classList.remove("show");
+    tbody.innerHTML = pageItems.map((r, i) => {
+      const isMax = maxProd !== null && r.produksi === maxProd && totalItems > 1;
+      const isMin = minProd !== null && r.produksi === minProd && totalItems > 1;
+      const rowCls = isMax ? "row-max" : isMin ? "row-min" : "";
+      const badge = isMax ? `<span class="badge-max">Tertinggi</span>` : isMin ? `<span class="badge-min">Terendah</span>` : "";
+
+      return `
+        <tr class="${rowCls}">
+          <td>${startIdx + i + 1}</td>
+          <td><strong>${r.provinsi}</strong>${badge}</td>
+          <td>${r.tahun}</td>
+          <td>${r.luas_panen !== null ? fmtInt(r.luas_panen) : "Data tidak tersedia"}</td>
+          <td>${r.produksi !== null ? fmtInt(r.produksi) : "Data tidak tersedia"}</td>
+          <td>${r.produktivitas !== null ? fmtDec(r.produktivitas) : "Data tidak tersedia"}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  document.getElementById("paginationInfo").textContent =
+    `Menampilkan ${totalItems === 0 ? 0 : startIdx + 1}–${Math.min(startIdx + perPage, totalItems)} dari ${totalItems} baris data (Halaman ${currentPageNum} dari ${totalPages})`;
+  document.getElementById("btnPrevPage").disabled = currentPageNum <= 1;
+  document.getElementById("btnNextPage").disabled = currentPageNum >= totalPages;
+}
+
+// Export CSV & Real Excel (.xlsx)
+function exportToCSV() {
+  const rows = getFilteredRows();
+  const headers = ["No", "Provinsi", "Tahun", "Luas_Panen_Ha", "Produksi_Padi_Ton_GKG", "Produktivitas_Ku_Ha"];
+  const csvLines = [
+    headers.join(","),
+    ...rows.map((r, i) => [
+      i + 1,
+      `"${r.provinsi}"`,
+      r.tahun,
+      r.luas_panen !== null ? r.luas_panen : "Data tidak tersedia",
+      r.produksi !== null ? r.produksi : "Data tidak tersedia",
+      r.produktivitas !== null ? r.produktivitas : "Data tidak tersedia"
+    ].join(","))
+  ];
+  const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `Dataset_Padi_BPS_${selectedYear}_${selectedProvince.replace(/\s+/g, "_")}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function exportToExcel() {
+  const rows = getFilteredRows().map((r, i) => ({
+    "No": i + 1,
+    "Provinsi": r.provinsi,
+    "Tahun": r.tahun,
+    "Luas Panen (Ha)": r.luas_panen !== null ? r.luas_panen : "Data tidak tersedia",
+    "Produksi Padi (Ton GKG)": r.produksi !== null ? r.produksi : "Data tidak tersedia",
+    "Produktivitas (Ku/Ha)": r.produktivitas !== null ? r.produktivitas : "Data tidak tersedia"
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Data_Padi_BPS");
+  XLSX.writeFile(wb, `Dataset_Padi_BPS_${selectedYear}_${selectedProvince.replace(/\s+/g, "_")}.xlsx`);
+}
+
+// Master Refresh Function (Triggered whenever Year or Province changes)
+function refreshDashboard() {
+  const loader = document.getElementById("loadingOverlay");
+  loader.classList.add("show");
+
+  setTimeout(() => {
+    // Sync Year UI
+    document.getElementById("yearDropdown").value = selectedYear;
+    document.querySelectorAll(".year-pill").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.year === String(selectedYear));
+    });
+    document.getElementById("provinceFilter").value = selectedProvince;
+
+    const yearText = selectedYear === "ALL" ? "Semua Tahun (2021–2025)" : `Tahun ${selectedYear}`;
+    const provText = selectedProvince === "ALL" ? "Seluruh Indonesia" : selectedProvince;
+    document.getElementById("activeFilterBadge").textContent = `Aktif: ${yearText} • ${provText}`;
+
+    updateKPICards();
+    renderAllCharts();
+    updateMaps();
+    renderDataTable();
+
+    loader.classList.remove("show");
+  }, 60);
+}
+
+function setYearFilter(yr) {
+  selectedYear = String(yr);
+  currentPageNum = 1;
+  refreshDashboard();
+}
+
+function switchPage(pageId) {
+  activePage = pageId;
+  document.querySelectorAll("#sidebarNav .nav-item").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.page === pageId);
+  });
+  document.querySelectorAll(".page-section").forEach(sec => {
+    sec.classList.toggle("active", sec.id === `page-${pageId}`);
+  });
+
+  if (pageId === "overview" && overviewMap) {
+    setTimeout(() => overviewMap.invalidateSize(), 100);
+  }
+  if (pageId === "peta" && fullPageMap) {
+    setTimeout(() => {
+      fullPageMap.invalidateSize();
+      fullPageMap.fitBounds([[-9.8, 95.0], [5.8, 141.0]]);
+    }, 100);
+  }
+  if (pageId === "perbandingan") {
+    renderComparisonCharts();
+  }
+}
+
+// Event Listeners Setup
+document.addEventListener("DOMContentLoaded", () => {
+  initProvinceControls();
+
+  // Sidebar Navigation
+  document.querySelectorAll("#sidebarNav .nav-item").forEach(btn => {
+    btn.addEventListener("click", () => switchPage(btn.dataset.page));
+  });
+
+  // Year Pills & Dropdown
+  document.querySelectorAll(".year-pill").forEach(btn => {
+    btn.addEventListener("click", () => setYearFilter(btn.dataset.year));
+  });
+  document.getElementById("yearDropdown").addEventListener("change", (e) => setYearFilter(e.target.value));
+
+  // Province Filter
+  document.getElementById("provinceFilter").addEventListener("change", (e) => {
+    selectedProvince = e.target.value;
+    currentPageNum = 1;
+    refreshDashboard();
+  });
+
+  // Reset Filters & Back to Overview
+  document.getElementById("btnResetFilters").addEventListener("click", () => {
+    selectedYear = "2025";
+    selectedProvince = "ALL";
+    tableSearch = "";
+    document.getElementById("tableSearchInput").value = "";
+    currentPageNum = 1;
+    refreshDashboard();
+  });
+
+  document.getElementById("btnBackOverview").addEventListener("click", () => switchPage("overview"));
+
+  // Table Search, Sort, Pagination
+  document.getElementById("tableSearchInput").addEventListener("input", (e) => {
+    tableSearch = e.target.value;
+    currentPageNum = 1;
+    renderDataTable();
+  });
+
+  document.getElementById("tableRowsPerPage").addEventListener("change", () => {
+    currentPageNum = 1;
+    renderDataTable();
+  });
+
+  document.querySelectorAll("#mainDataTable th[data-sort]").forEach(th => {
+    th.addEventListener("click", () => {
+      const col = th.dataset.sort;
+      if (col === "no") return;
+      if (tableSortCol === col) {
+        tableSortDir = tableSortDir === "asc" ? "desc" : "asc";
+      } else {
+        tableSortCol = col;
+        tableSortDir = "desc";
+      }
+      renderDataTable();
+    });
+  });
+
+  document.getElementById("btnPrevPage").addEventListener("click", () => {
+    if (currentPageNum > 1) {
+      currentPageNum--;
+      renderDataTable();
+    }
+  });
+
+  document.getElementById("btnNextPage").addEventListener("click", () => {
+    currentPageNum++;
+    renderDataTable();
+  });
+
+  // Exports
+  document.getElementById("btnExportCSV").addEventListener("click", exportToCSV);
+  document.getElementById("btnDownloadTop").addEventListener("click", exportToCSV);
+  document.getElementById("btnSideDownload").addEventListener("click", exportToCSV);
+  document.getElementById("btnExportExcel").addEventListener("click", exportToExcel);
+
+  // Comparison Reset
+  document.getElementById("btnDefaultCompare").addEventListener("click", () => {
+    const def = ["Jawa Timur", "Jawa Tengah", "Jawa Barat", "Sulawesi Selatan", "Sumatera Selatan"];
+    document.querySelectorAll("#provCompareCheckboxes input").forEach(cb => {
+      cb.checked = def.includes(cb.value);
+    });
+    renderComparisonCharts();
+  });
+
+  // Modals (Source & Upload)
+  const sourceModal = document.getElementById("sourceModal");
+  document.getElementById("btnSourceModal").onclick = () => sourceModal.classList.add("open");
+  document.getElementById("btnSideSource").onclick = () => sourceModal.classList.add("open");
+  document.getElementById("closeSourceModal").onclick = () => sourceModal.classList.remove("open");
+
+  const uploadModal = document.getElementById("uploadModal");
+  document.getElementById("btnUploadModal").onclick = () => uploadModal.classList.add("open");
+  document.getElementById("closeUploadModal").onclick = () => uploadModal.classList.remove("open");
+
+  document.getElementById("fileUploadInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const wb = XLSX.read(evt.target.result, { type: "binary" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet);
+        const parsed = json.map(row => ({
+          provinsi: String(row.Provinsi || row.provinsi || "").trim(),
+          tahun: Number(row.Tahun || row.tahun),
+          luas_panen: row.Luas_Panen !== undefined && row.Luas_Panen !== "" ? Number(row.Luas_Panen) : null,
+          produksi: row.Produksi !== undefined && row.Produksi !== "" ? Number(row.Produksi) : null,
+          produktivitas: row.Produktivitas !== undefined && row.Produktivitas !== "" ? Number(row.Produktivitas) : null
+        })).filter(r => r.provinsi && !isNaN(r.tahun));
+
+        if (parsed.length > 0) {
+          activeDataset = parsed;
+          initProvinceControls();
+          refreshDashboard();
+          document.getElementById("uploadStatusMsg").textContent = `✅ Berhasil memuat ${parsed.length} baris data dari ${file.name}`;
+        } else {
+          document.getElementById("uploadStatusMsg").textContent = "⚠️ Format kolom tidak sesuai. Pastikan ada kolom Provinsi, Tahun, Luas_Panen, Produksi, Produktivitas.";
+        }
+      } catch (err) {
+        document.getElementById("uploadStatusMsg").textContent = "❌ Gagal membaca file.";
+      }
+    };
+    reader.readAsBinaryString(file);
+  });
+
+  document.getElementById("btnRestoreBpsData").addEventListener("click", () => {
+    activeDataset = [...DEFAULT_DATASET];
+    initProvinceControls();
+    refreshDashboard();
+    document.getElementById("uploadStatusMsg").textContent = "✅ Dataset BPS bawaan (2021–2025) dipulihkan.";
+  });
+
+  // Initial Render
+  initGeoJsonMaps();
+  refreshDashboard();
+});
+</script>
+</body>
+</html>
